@@ -1,0 +1,28 @@
+# Source files (only publish dist)
+nodes/
+credentials/
+*.ts
+!*.d.ts
+
+# Config files
+tsconfig.json
+.eslintrc.js
+.prettierrc.js
+gulpfile.js
+.gitignore
+
+# Development
+.github/
+.vscode/
+.idea/
+
+# Tests
+__tests__/
+*.test.ts
+*.spec.ts
+coverage/
+
+# Misc
+*.log
+.DS_Store
+Thumbs.db
