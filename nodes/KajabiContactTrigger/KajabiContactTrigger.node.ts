@@ -43,6 +43,7 @@ export class KajabiContactTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Kajabi Contact Trigger',
 		name: 'kajabiContactTrigger',
+		// eslint-disable-next-line n8n-nodes-base/node-class-description-icon-not-svg
 		icon: 'file:kajabi.png',
 		group: ['trigger'],
 		version: 1,

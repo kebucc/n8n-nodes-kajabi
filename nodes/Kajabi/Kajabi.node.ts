@@ -17,6 +17,7 @@ export class Kajabi implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Kajabi',
 		name: 'kajabi',
+		// eslint-disable-next-line n8n-nodes-base/node-class-description-icon-not-svg
 		icon: 'file:kajabi.png',
 		group: ['transform'],
 		version: 1,
