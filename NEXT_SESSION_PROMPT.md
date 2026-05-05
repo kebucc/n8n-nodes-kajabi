@@ -1,54 +1,46 @@
-# Prompt per continuare nella prossima sessione
-
-Copia e incolla questo prompt:
-
----
+# Prossima sessione — pubblicazione `@bubotek/n8n-nodes-kajabi` v1.4.0
 
 ## Contesto
 
-Ho creato un pacchetto n8n community node per Kajabi API chiamato `@revobus/n8n-nodes-kajabi`.
+Pacchetto n8n community node per Kajabi API, versione **1.4.0** (audit-driven release), pronto per la pubblicazione.
 
-Il pacchetto è completo e si trova in:
-```
-d:\K-TUF-REPOSITORY\BkLAb\_n8n_WorkFlow_Builder\n8n-nodes-kajabi\
-```
+Path: `d:\K-TUF-REPOSITORY\BkLAb\_n8n_WorkFlow_Kajabi\n8n-nodes-kajabi\`
+NPM scope: `@bubotek/n8n-nodes-kajabi` (account `bubotek`).
 
-### Struttura del pacchetto:
-- **credentials/**: KajabiApi.credentials.ts, KajabiOAuth2Api.credentials.ts
-- **nodes/Kajabi/**: Nodo principale con 12 risorse (Contact, Customer, Offer, Course, Form, etc.)
-- **nodes/KajabiTrigger/**: Trigger webhook per form submissions
-- **package.json**: Configurato come `@revobus/n8n-nodes-kajabi`
+## Cosa contiene la 1.4.0
 
-### Risorse API supportate:
-- Contact (10 operazioni: CRUD + tags + offers)
-- Customer (6 operazioni)
-- Offer, Course, Form, FormSubmission, BlogPost, LandingPage, Payout, ContactTag, ContactNote, User
+- **3 nodi**: `Kajabi`, `KajabiTrigger`, `KajabiContactTrigger` (icona aggiornata `kajabi.png` 92 KB).
+- **2 credentials**: `KajabiApi` (Bearer), `KajabiOAuth2Api` (Client Credentials).
+- **19 resources / ~65 operations**: Contact (full CRUD + relationships), ContactNote (full CRUD), ContactTag, Customer, Offer, Course, Form, FormSubmission, BlogPost, LandingPage, Payout, Site, Product, Purchase (con cancel/deactivate/reactivate), Order, OrderItem, Transaction, Webhook (CRUD), CustomField, User (`/v1/me` + `/v1/version`).
+- **Trigger webhook**: 6 eventi auto-registrabili (`tagAdded`, `tagRemoved`, `formSubmission`, `purchase`, `paymentSucceeded`, `orderCreated`) + `anyWebhook` catch-all. Opzioni di sicurezza: shared-token e IP allowlist.
+- **JSON:API features** su tutti i `Get Many`: Return All (auto-pagination via `links.next`), Sort multi-campo, Sparse Fields, Include.
 
-## Cosa fare
+Vedi [CHANGELOG.md](CHANGELOG.md) per la lista completa di fix e feature.
 
-1. **Installa dipendenze**: `npm install`
-2. **Compila**: `npm run build`
-3. **Se ci sono errori di lint/TypeScript**: correggili
-4. **Pubblica su npm**: `npm publish --access public`
+## Stato build
 
-Il mio username npm è: `revobus`
+- `tsc` ✅ pulito
+- `eslint` ✅ pulito (1 warning innocuo su `package.json`)
+- `gulp build:icons` ✅ PNG copiati
+- `npm pack --dry-run` ✅ 114 file, 306 KB, tarball `bubotek-n8n-nodes-kajabi-1.4.0.tgz`
 
-## Riferimenti
-- Guida API Kajabi: `KAJABI_API_GUIDE.md`
-- Guida community nodes: `n8n-community-nodes-complete-guide.md`
-- Icona: `kajabi.png` (già convertita in SVG nel pacchetto)
+## Comandi per pubblicare
 
----
-
-## Comandi da eseguire
-
-```bash
-cd "d:\K-TUF-REPOSITORY\BkLAb\_n8n_WorkFlow_Builder\n8n-nodes-kajabi"
-npm install
+```powershell
+cd "d:\K-TUF-REPOSITORY\BkLAb\_n8n_WorkFlow_Kajabi\n8n-nodes-kajabi"
+npm install   # se node_modules non è fresco
 npm run build
-npm login  # username: revobus
+npm login     # username: bubotek
 npm publish --access public
 ```
 
-Dopo la pubblicazione, in n8n su Elestio installerò il nodo da:
-**Settings → Community Nodes → Install → `@revobus/n8n-nodes-kajabi`**
+## Dopo la pubblicazione
+
+In n8n (Cloud o Elestio) → **Settings → Community Nodes → Install** → `@bubotek/n8n-nodes-kajabi`.
+
+## Riferimenti
+
+- [README.md](README.md) — operazioni e UX.
+- [CHANGELOG.md](CHANGELOG.md) — diff completo dalla 1.1.3.
+- [../KAJABI_API_GUIDE.md](../KAJABI_API_GUIDE.md) — reference Kajabi API V1 (aggiornato a 1.4.0).
+- [../AUDIT_KAJABI_REPORT.md](../AUDIT_KAJABI_REPORT.md) — audit completo (10 agenti) che ha guidato questa release.

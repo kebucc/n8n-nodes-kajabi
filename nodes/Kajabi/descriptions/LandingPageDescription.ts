@@ -1,5 +1,12 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import {
+	buildPaginationFields,
+	buildSortField,
+	buildSparseFieldsField,
+	jsonApiPagination,
+} from './SharedFields';
+
 export const landingPageOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -24,12 +31,7 @@ export const landingPageOperations: INodeProperties[] = [
 					},
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -44,14 +46,11 @@ export const landingPageOperations: INodeProperties[] = [
 						method: 'GET',
 						url: '/v1/landing_pages',
 					},
+					send: { paginate: '={{$parameter["returnAll"] === true}}' },
+					operations: { pagination: jsonApiPagination },
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -81,52 +80,11 @@ export const landingPageFields: INodeProperties[] = [
 	},
 
 	// ----------------------------------
-	//         Get All: Pagination
+	//         Get All: Pagination + Sort + Sparse
 	// ----------------------------------
-	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		default: 50,
-		displayOptions: {
-			show: {
-				resource: ['landingPage'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Max number of results to return',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[size]',
-			},
-		},
-	},
-	{
-		displayName: 'Page',
-		name: 'page',
-		type: 'number',
-		default: 1,
-		displayOptions: {
-			show: {
-				resource: ['landingPage'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Page number to retrieve (starts at 1)',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[number]',
-			},
-		},
-	},
+	...buildPaginationFields('landingPage'),
+	buildSortField('landingPage', '-publish_at'),
+	buildSparseFieldsField('landingPage', 'landing_pages'),
 
 	// ----------------------------------
 	//         Get All: Filters
@@ -154,13 +112,8 @@ export const landingPageFields: INodeProperties[] = [
 					{ name: 'No', value: 'false' },
 				],
 				default: '',
-				description: 'Filter by published status',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[published]',
-					},
-				},
+				description: 'Filter by published status. "Any" disables the filter.',
+				routing: { send: { type: 'query', property: 'filter[published]' } },
 			},
 			{
 				displayName: 'Published After',
@@ -168,12 +121,7 @@ export const landingPageFields: INodeProperties[] = [
 				type: 'dateTime',
 				default: '',
 				description: 'Filter pages published after this date',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[publish_at_gt]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[publish_at_gt]' } },
 			},
 			{
 				displayName: 'Published Before',
@@ -181,25 +129,15 @@ export const landingPageFields: INodeProperties[] = [
 				type: 'dateTime',
 				default: '',
 				description: 'Filter pages published before this date',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[publish_at_lt]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[publish_at_lt]' } },
 			},
 			{
 				displayName: 'Site ID',
 				name: 'siteId',
 				type: 'string',
-				default: '',
-				description: 'Filter by Site ID (required for multi-site accounts)',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[site_id]',
-					},
-				},
+				default: '={{$credentials.siteId}}',
+				description: 'Filter by Site ID. Defaults to credential siteId.',
+				routing: { send: { type: 'query', property: 'filter[site_id]' } },
 			},
 			{
 				displayName: 'Title Contains',
@@ -207,12 +145,7 @@ export const landingPageFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Filter pages whose title contains this string',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[title_cont]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[title_cont]' } },
 			},
 		],
 	},

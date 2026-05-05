@@ -24,13 +24,20 @@ export const userOperations: INodeProperties[] = [
 					},
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
+					},
+				},
+			},
+			{
+				name: 'Get API Version',
+				value: 'getVersion',
+				description: 'Get the Kajabi API version metadata (health check)',
+				action: 'Get API version',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '/v1/version',
 					},
 				},
 			},
@@ -39,7 +46,4 @@ export const userOperations: INodeProperties[] = [
 	},
 ];
 
-export const userFields: INodeProperties[] = [
-	// No additional fields needed for user operations
-	// The /v1/me endpoint returns the current authenticated user
-];
+export const userFields: INodeProperties[] = [];

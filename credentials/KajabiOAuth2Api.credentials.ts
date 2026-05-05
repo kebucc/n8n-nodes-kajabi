@@ -1,5 +1,4 @@
 import type {
-	IAuthenticateGeneric,
 	ICredentialTestRequest,
 	ICredentialType,
 	INodeProperties,
@@ -8,9 +7,10 @@ import type {
 export class KajabiOAuth2Api implements ICredentialType {
 	name = 'kajabiOAuth2Api';
 	displayName = 'Kajabi OAuth2 API';
-	documentationUrl = 'httpsDevelopersKajabiComDocsAuthentication';
+	// eslint-disable-next-line n8n-nodes-base/cred-class-field-documentation-url-miscased
+	documentationUrl = 'https://developers.kajabi.com/docs/authentication';
 	extends = ['oAuth2Api'];
-	icon = 'file:../nodes/Kajabi/kajabi.svg' as const;
+	icon = 'file:../nodes/Kajabi/kajabi.png' as const;
 
 	properties: INodeProperties[] = [
 		{
@@ -67,19 +67,10 @@ export class KajabiOAuth2Api implements ICredentialType {
 			name: 'siteId',
 			type: 'string',
 			default: '',
-			description: 'Your Kajabi Site ID. Required for multi-site accounts. Find it in Kajabi Dashboard under Settings.',
+			description:
+				'Your Kajabi Site ID. Required for multi-site accounts and for auto-registering webhooks. Find it in Kajabi Dashboard under Settings.',
 		},
 	];
-
-	authenticate: IAuthenticateGeneric = {
-		type: 'generic',
-		properties: {
-			headers: {
-				Accept: 'application/vnd.api+json',
-				'Content-Type': 'application/vnd.api+json',
-			},
-		},
-	};
 
 	test: ICredentialTestRequest = {
 		request: {

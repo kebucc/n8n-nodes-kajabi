@@ -1,5 +1,13 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import {
+	buildIncludeField,
+	buildPaginationFields,
+	buildSortField,
+	buildSparseFieldsField,
+	jsonApiPagination,
+} from './SharedFields';
+
 export const formOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -24,12 +32,7 @@ export const formOperations: INodeProperties[] = [
 					},
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -44,14 +47,11 @@ export const formOperations: INodeProperties[] = [
 						method: 'GET',
 						url: '/v1/forms',
 					},
+					send: { paginate: '={{$parameter["returnAll"] === true}}' },
+					operations: { pagination: jsonApiPagination },
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -64,16 +64,11 @@ export const formOperations: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'POST',
-						url: '=/v1/forms/{{$parameter["formId"]}}/submissions',
+						url: '=/v1/forms/{{$parameter["formId"]}}/submit',
 					},
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -103,52 +98,12 @@ export const formFields: INodeProperties[] = [
 	},
 
 	// ----------------------------------
-	//         Get All: Pagination
+	//         Get All: Pagination + Sort + Sparse + Include
 	// ----------------------------------
-	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		default: 50,
-		displayOptions: {
-			show: {
-				resource: ['form'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Max number of results to return',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[size]',
-			},
-		},
-	},
-	{
-		displayName: 'Page',
-		name: 'page',
-		type: 'number',
-		default: 1,
-		displayOptions: {
-			show: {
-				resource: ['form'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Page number to retrieve (starts at 1)',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[number]',
-			},
-		},
-	},
+	...buildPaginationFields('form'),
+	buildSortField('form', 'title'),
+	buildSparseFieldsField('form', 'forms'),
+	buildIncludeField('form', [{ name: 'Site', value: 'site' }]),
 
 	// ----------------------------------
 	//         Get All: Filters
@@ -170,20 +125,23 @@ export const formFields: INodeProperties[] = [
 				displayName: 'Site ID',
 				name: 'siteId',
 				type: 'string',
+				default: '={{$credentials.siteId}}',
+				description: 'Filter by Site ID. Defaults to credential siteId.',
+				routing: { send: { type: 'query', property: 'filter[site_id]' } },
+			},
+			{
+				displayName: 'Title Contains',
+				name: 'titleCont',
+				type: 'string',
 				default: '',
-				description: 'Filter by Site ID (required for multi-site accounts)',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[site_id]',
-					},
-				},
+				description: 'Filter forms whose title contains this string',
+				routing: { send: { type: 'query', property: 'filter[title_cont]' } },
 			},
 		],
 	},
 
 	// ----------------------------------
-	//         Submit: Required Fields
+	//         Submit: Required Fields (Email + Name)
 	// ----------------------------------
 	{
 		displayName: 'Email',
@@ -206,7 +164,27 @@ export const formFields: INodeProperties[] = [
 			},
 		},
 	},
-	// Hidden field to set the data type
+	{
+		displayName: 'Name',
+		name: 'name',
+		type: 'string',
+		default: '',
+		required: true,
+		displayOptions: {
+			show: {
+				resource: ['form'],
+				operation: ['submit'],
+			},
+		},
+		description:
+			'Full name of the submitter. Required by Kajabi API. If you only have email, pass the local part of the email.',
+		routing: {
+			send: {
+				type: 'body',
+				property: 'data.attributes.name',
+			},
+		},
+	},
 	{
 		displayName: 'Data Type',
 		name: 'dataType',
@@ -247,145 +225,77 @@ export const formFields: INodeProperties[] = [
 				name: 'addressLine1',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_line_1',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_line_1' } },
 			},
 			{
 				displayName: 'Address Line 2',
 				name: 'addressLine2',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_line_2',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_line_2' } },
 			},
 			{
 				displayName: 'Business Phone',
 				name: 'businessNumber',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.business_number',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.business_number' } },
 			},
 			{
 				displayName: 'City',
 				name: 'addressCity',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_city',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_city' } },
 			},
 			{
 				displayName: 'Country',
 				name: 'addressCountry',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_country',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_country' } },
 			},
 			{
 				displayName: 'Custom Field 1',
 				name: 'custom1',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.custom_1',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.custom_1' } },
 			},
 			{
 				displayName: 'Custom Field 2',
 				name: 'custom2',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.custom_2',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.custom_2' } },
 			},
 			{
 				displayName: 'Custom Field 3',
 				name: 'custom3',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.custom_3',
-					},
-				},
-			},
-			{
-				displayName: 'Name',
-				name: 'name',
-				type: 'string',
-				default: '',
-				description: 'Full name of the submitter',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.name',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.custom_3' } },
 			},
 			{
 				displayName: 'Phone Number',
 				name: 'phoneNumber',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.phone_number',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.phone_number' } },
 			},
 			{
 				displayName: 'State',
 				name: 'addressState',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_state',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_state' } },
 			},
 			{
 				displayName: 'ZIP Code',
 				name: 'addressZip',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_zip',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_zip' } },
 			},
 		],
 	},

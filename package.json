@@ -1,7 +1,7 @@
 {
   "name": "@bubotek/n8n-nodes-kajabi",
-  "version": "1.1.3",
-  "description": "n8n community node for Kajabi API integration - manage contacts, customers, offers, courses, forms, and more",
+  "version": "2.0.0",
+  "description": "n8n community node for Kajabi API integration - manage contacts, customers, offers, courses, forms, purchases, orders, transactions, sites, products, webhooks and more",
   "keywords": [
     "n8n-community-node-package",
     "n8n",
@@ -12,13 +12,15 @@
     "automation",
     "online-courses",
     "membership",
-    "crm"
+    "crm",
+    "ecommerce",
+    "subscriptions"
   ],
   "license": "MIT",
   "homepage": "https://github.com/bubotek/n8n-nodes-kajabi",
   "author": {
-    "name": "Revobus",
-    "email": "revobus@users.noreply.github.com"
+    "name": "BuBoTek",
+    "email": "264639468+bubotek@users.noreply.github.com"
   },
   "repository": {
     "type": "git",
@@ -34,7 +36,8 @@
     "prepublishOnly": "npm run build && npm run lint"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "n8n": {
     "n8nNodesApiVersion": 1,
@@ -54,13 +57,13 @@
     "@typescript-eslint/parser": "^7.18.0",
     "eslint": "^8.57.0",
     "eslint-plugin-n8n-nodes-base": "^1.16.2",
-    "gulp": "^4.0.2",
-    "n8n-workflow": "*",
+    "gulp": "^5.0.0",
+    "n8n-workflow": "^1.83.0",
     "prettier": "^3.3.3",
     "typescript": "^5.6.2"
   },
   "peerDependencies": {
-    "n8n-workflow": "*"
+    "n8n-workflow": ">=1.83.0 <2.0.0"
   },
   "engines": {
     "node": ">=18.0.0"

@@ -1,20 +1,21 @@
 # @bubotek/n8n-nodes-kajabi
 
-This is an n8n community node package for [Kajabi](https://kajabi.com) - the all-in-one platform for online courses, memberships, and digital products.
+n8n community node package for [Kajabi](https://kajabi.com) — the all-in-one platform for online courses, memberships, and digital products.
 
 [n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/reference/license/) workflow automation platform.
 
-[Installation](#installation)
-[Operations](#operations)
-[Credentials](#credentials)
-[Compatibility](#compatibility)
-[Resources](#resources)
+- [Installation](#installation)
+- [Nodes](#nodes)
+- [Resources & Operations](#resources--operations)
+- [Webhook Trigger Events](#webhook-trigger-events)
+- [Credentials](#credentials)
+- [Pagination, Sort, Sparse Fields, Includes](#pagination-sort-sparse-fields-includes)
+- [Compatibility](#compatibility)
+- [Resources](#resources)
 
 ## Installation
 
-Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation.
-
-In n8n, go to **Settings → Community Nodes → Install** and enter:
+In n8n: **Settings → Community Nodes → Install** and enter:
 
 ```
 @bubotek/n8n-nodes-kajabi
@@ -26,135 +27,132 @@ Or via npm:
 npm install @bubotek/n8n-nodes-kajabi
 ```
 
-## Operations
+## Nodes
 
-### Kajabi Node
+This package ships **3 nodes**:
 
-The main Kajabi node supports the following resources and operations:
+| Node | Type | Purpose |
+|---|---|---|
+| **Kajabi** | Action | Main CRUD/query node — 19 resources, 60+ operations |
+| **Kajabi Trigger** | Webhook trigger | Auto-registers Kajabi webhooks via `/v1/hooks` for 6 event types |
+| **Kajabi Contact Trigger** | Polling trigger | Polls `/v1/contacts` for created/updated contacts |
 
-#### Contact
-- **Create** - Create a new contact
-- **Get** - Get a contact by ID
-- **Get Many** - Get all contacts with filters
-- **Update** - Update a contact
-- **Delete** - Delete a contact
-- **Add Tags** - Add tags to a contact
-- **Remove Tags** - Remove tags from a contact
-- **Grant Offers** - Grant offers to a contact
-- **List Offers** - List all offers for a contact
-- **Revoke Offers** - Revoke offers from a contact
+## Resources & Operations
 
-#### Customer
-- **Get** - Get a customer by ID
-- **Get Many** - Get all customers with filters
-- **Grant Offers** - Grant offers to a customer
-- **List Offers** - List all offers for a customer
-- **Replace Offers** - Replace all offers for a customer
-- **Revoke Offers** - Revoke offers from a customer
+### Contact (full CRUD + relationships)
+Create · Get · Get Many · Update · Delete · Add Tags · Remove Tags · Replace Tags · List Tags · Grant Offers · List Offers · Replace Offers · Revoke Offers
 
-#### Offer
-- **Get** - Get an offer by ID
-- **Get Many** - Get all offers
-- **List Products** - List all products included in an offer
+### Contact Note (full CRUD)
+Create · Get · Get Many · Update · Delete
 
-#### Course
-- **Get** - Get a course by ID
-- **Get Many** - Get all courses
+### Contact Tag
+Get Many
 
-#### Form
-- **Get** - Get a form by ID
-- **Get Many** - Get all forms
-- **Submit** - Submit a form programmatically
+### Customer
+Get · Get Many · Grant Offers · List Offers · Replace Offers · Revoke Offers
 
-#### Form Submission
-- **Get** - Get a form submission by ID
-- **Get Many** - Get all form submissions
+### Offer
+Get · Get Many · List Products
 
-#### Blog Post
-- **Get** - Get a blog post by ID
-- **Get Many** - Get all blog posts
+### Product
+Get · Get Many
 
-#### Landing Page
-- **Get** - Get a landing page by ID
-- **Get Many** - Get all landing pages
+### Course
+Get · Get Many
 
-#### Payout
-- **Get** - Get a payout by ID
-- **Get Many** - Get all payouts
+### Form
+Get · Get Many · Submit (POST `/v1/forms/{id}/submit`)
 
-#### Contact Tag
-- **Get Many** - Get all contact tags
+### Form Submission
+Get · Get Many
 
-#### Contact Note
-- **Get Many** - Get all contact notes
+### Blog Post
+Get · Get Many
 
-#### User
-- **Get Current** - Get the current authenticated user
+### Landing Page
+Get · Get Many
 
-### Kajabi Trigger Node
+### Payout (Kajabi Payments)
+Get · Get Many — `Site ID` is **required** by Kajabi; the node enforces it as top-level.
 
-The trigger node listens for webhooks from Kajabi:
+### Site
+Get · Get Many
 
-- **Form Submission** - Triggered when a Kajabi form is submitted
-- **Any Webhook** - Receives any webhook payload from Kajabi
+### Purchase
+Get · Get Many · **Cancel Subscription** · **Deactivate** · **Reactivate**
+
+### Order
+Get · Get Many
+
+### Order Item
+Get · Get Many
+
+### Transaction
+Get · Get Many
+
+### Webhook (CRUD on `/v1/hooks`)
+Create · Get · Get Many · Delete
+
+### Custom Field
+Get · Get Many
+
+### User
+Get Current (`/v1/me`) · Get API Version (`/v1/version`)
+
+## Webhook Trigger Events
+
+The **Kajabi Trigger** node auto-registers webhooks via `POST /v1/hooks` for these events (the credential's `Site ID` must be set):
+
+| Event | Description | Optional filter |
+|---|---|---|
+| `tagAdded` | Fires when a tag is added to a contact | Tag ID |
+| `tagRemoved` | Fires when a tag is removed | Tag ID |
+| `formSubmission` | Fires on every form submission | Form ID |
+| `purchase` | New purchase (single or first recurring) | Offer ID |
+| `paymentSucceeded` | Every successful charge (incl. recurring renewals) | — |
+| `orderCreated` | Multi-item commerce orders | — |
+| `anyWebhook` | Catch-all receiver (manual setup, no auto-register) | — |
+
+### Webhook security options
+Kajabi does not officially sign webhooks (verified 2026-05). The trigger exposes two opt-in defenses:
+- **Shared Secret** — requires header `X-Kajabi-Token` (or `?token=` query) matching the configured value.
+- **Allowed IPs** — comma-separated list of source IPs / simple CIDR prefixes.
 
 ## Credentials
 
-### OAuth2 (Recommended)
+Two credential types are available:
 
-1. Go to your Kajabi Dashboard
-2. Navigate to **Settings > Integrations > Public API**
-3. Create a new API application
-4. Copy the **Client ID** and **Client Secret**
-5. In n8n, create new Kajabi OAuth2 credentials
-6. Enter your Client ID and Client Secret
-7. Optionally enter your Site ID (required for multi-site accounts)
+- **Kajabi OAuth2 API** (recommended) — Client Credentials grant against `https://api.kajabi.com/v1/oauth/token`.
+- **Kajabi API** — User API Key (Bearer token).
 
-### API Key
+Both expose a **Site ID** field that the action node uses as a default for `filter[site_id]` and that the trigger requires for auto-registration.
 
-1. Go to your Kajabi Dashboard
-2. Navigate to **Settings > Integrations > Public API**
-3. Create a new **User API Key**
-4. Copy the generated API key
-5. In n8n, create new Kajabi API credentials
-6. Enter your API key
-7. Optionally enter your Site ID (required for multi-site accounts)
+## Pagination, Sort, Sparse Fields, Includes
+
+All `Get Many` operations support standard JSON:API features:
+
+- **Return All** toggle — when on, the node walks `links.next` until exhausted.
+- **Sort** — comma-separated `field` / `-field` syntax (e.g. `-created_at,name`).
+- **Sparse Fields** — `fields[<type>]=field1,field2` for reduced payloads.
+- **Include** — eager-load relationships into a top-level `included` array.
+- **Filters collection** — Ransack-style operators (`_eq`, `_cont`, `_gt`, `_lt`, `_gte`, `_lte`, …).
+
+Site ID filter defaults to `={{$credentials.siteId}}` so multi-site accounts don't accidentally query the wrong tenant.
 
 ## Compatibility
 
-- Tested with n8n version 1.0.0 and later
-- Requires Kajabi API V1 access
+- n8n-workflow `>=1.83.0 <2.0.0` (peer dependency)
+- Node.js `>=18`
 
-## Usage Notes
+## Upgrading from 1.1.3
 
-### Multi-Site Accounts
-
-If you have multiple sites in your Kajabi account, you must specify the `Site ID` in your credentials or use the `filter[site_id]` parameter in your queries.
-
-### Pagination
-
-All "Get Many" operations support pagination:
-- Use "Return All" to fetch all results automatically
-- Use "Limit" to set the maximum number of results per page (1-100)
-
-### JSON:API Format
-
-Kajabi API uses JSON:API format. The node automatically:
-- Extracts the `data` property from responses
-- Formats request bodies in JSON:API format for create/update operations
-
-### Rate Limits
-
-If you receive `429 Too Many Requests` errors:
-- Implement delays between requests
-- Use the built-in "Return All" with smaller page sizes
-- Cache frequently accessed data
+`2.0.0` is a **major release with breaking changes** (renamed filters, inverted welcome-email semantics, auto-registered form_submission webhooks, flatten separator `_`→`.`, and stricter ID validation). See the [Migration Guide in CHANGELOG.md](CHANGELOG.md#migration-guide-from-113--200) before upgrading workflows.
 
 ## Resources
 
-* [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
-* [Kajabi API Documentation](https://developers.kajabi.com/docs)
-* [Kajabi Help Center](https://help.kajabi.com/)
+- [Kajabi API documentation](https://help.kajabi.com/api-reference/introduction)
+- [Kajabi Developers Portal](https://developers.kajabi.com/)
+- [n8n community nodes](https://docs.n8n.io/integrations/community-nodes/)
 
 ## License
 

@@ -1,5 +1,12 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import {
+	buildPaginationFields,
+	buildSortField,
+	buildSparseFieldsField,
+	jsonApiPagination,
+} from './SharedFields';
+
 export const contactTagOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -22,14 +29,11 @@ export const contactTagOperations: INodeProperties[] = [
 						method: 'GET',
 						url: '/v1/contact_tags',
 					},
+					send: { paginate: '={{$parameter["returnAll"] === true}}' },
+					operations: { pagination: jsonApiPagination },
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -41,52 +45,11 @@ export const contactTagOperations: INodeProperties[] = [
 
 export const contactTagFields: INodeProperties[] = [
 	// ----------------------------------
-	//         Get All: Pagination
+	//         Get All: Pagination + Sort + Sparse
 	// ----------------------------------
-	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		default: 50,
-		displayOptions: {
-			show: {
-				resource: ['contactTag'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Max number of results to return',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[size]',
-			},
-		},
-	},
-	{
-		displayName: 'Page',
-		name: 'page',
-		type: 'number',
-		default: 1,
-		displayOptions: {
-			show: {
-				resource: ['contactTag'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Page number to retrieve (starts at 1)',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[number]',
-			},
-		},
-	},
+	...buildPaginationFields('contactTag'),
+	buildSortField('contactTag', 'name'),
+	buildSparseFieldsField('contactTag', 'contact_tags', ['getAll']),
 
 	// ----------------------------------
 	//         Get All: Filters
@@ -105,17 +68,20 @@ export const contactTagFields: INodeProperties[] = [
 		},
 		options: [
 			{
+				displayName: 'Name Contains',
+				name: 'nameCont',
+				type: 'string',
+				default: '',
+				description: 'Filter tags whose name contains this string',
+				routing: { send: { type: 'query', property: 'filter[name_cont]' } },
+			},
+			{
 				displayName: 'Site ID',
 				name: 'siteId',
 				type: 'string',
-				default: '',
-				description: 'Filter by Site ID (required for multi-site accounts)',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[site_id]',
-					},
-				},
+				default: '={{$credentials.siteId}}',
+				description: 'Filter by Site ID. Defaults to credential siteId.',
+				routing: { send: { type: 'query', property: 'filter[site_id]' } },
 			},
 		],
 	},

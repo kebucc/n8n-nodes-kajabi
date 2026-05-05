@@ -8,8 +8,9 @@ import type {
 export class KajabiApi implements ICredentialType {
 	name = 'kajabiApi';
 	displayName = 'Kajabi API';
-	documentationUrl = 'httpsDevelopersKajabiComDocsAuthentication';
-	icon = 'file:../nodes/Kajabi/kajabi.svg' as const;
+	// eslint-disable-next-line n8n-nodes-base/cred-class-field-documentation-url-miscased
+	documentationUrl = 'https://developers.kajabi.com/docs/authentication';
+	icon = 'file:../nodes/Kajabi/kajabi.png' as const;
 
 	properties: INodeProperties[] = [
 		{
@@ -28,7 +29,8 @@ export class KajabiApi implements ICredentialType {
 			name: 'siteId',
 			type: 'string',
 			default: '',
-			description: 'Your Kajabi Site ID. Required for multi-site accounts.',
+			description:
+				'Your Kajabi Site ID. Required for multi-site accounts and for auto-registering webhooks.',
 		},
 	];
 
@@ -38,7 +40,6 @@ export class KajabiApi implements ICredentialType {
 			headers: {
 				Authorization: '=Bearer {{$credentials.apiKey}}',
 				Accept: 'application/vnd.api+json',
-				'Content-Type': 'application/vnd.api+json',
 			},
 		},
 	};

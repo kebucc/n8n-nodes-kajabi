@@ -1,5 +1,12 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import {
+	buildPaginationFields,
+	buildSortField,
+	buildSparseFieldsField,
+	jsonApiPagination,
+} from './SharedFields';
+
 export const courseOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -24,12 +31,7 @@ export const courseOperations: INodeProperties[] = [
 					},
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -44,14 +46,11 @@ export const courseOperations: INodeProperties[] = [
 						method: 'GET',
 						url: '/v1/courses',
 					},
+					send: { paginate: '={{$parameter["returnAll"] === true}}' },
+					operations: { pagination: jsonApiPagination },
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -81,52 +80,11 @@ export const courseFields: INodeProperties[] = [
 	},
 
 	// ----------------------------------
-	//         Get All: Pagination
+	//         Get All: Pagination + Sort + Sparse
 	// ----------------------------------
-	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		default: 50,
-		displayOptions: {
-			show: {
-				resource: ['course'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Max number of results to return',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[size]',
-			},
-		},
-	},
-	{
-		displayName: 'Page',
-		name: 'page',
-		type: 'number',
-		default: 1,
-		displayOptions: {
-			show: {
-				resource: ['course'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Page number to retrieve (starts at 1)',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[number]',
-			},
-		},
-	},
+	...buildPaginationFields('course'),
+	buildSortField('course', '-created_at'),
+	buildSparseFieldsField('course', 'courses'),
 
 	// ----------------------------------
 	//         Get All: Filters
@@ -145,43 +103,12 @@ export const courseFields: INodeProperties[] = [
 		},
 		options: [
 			{
-				displayName: 'Site ID',
-				name: 'siteId',
-				type: 'string',
-				default: '',
-				description: 'Filter by Site ID (required for multi-site accounts)',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[site_id]',
-					},
-				},
-			},
-			{
-				displayName: 'Title Contains',
-				name: 'titleCont',
-				type: 'string',
-				default: '',
-				description: 'Filter courses whose title contains this string',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[title_cont]',
-					},
-				},
-			},
-			{
 				displayName: 'Description Contains',
 				name: 'descriptionCont',
 				type: 'string',
 				default: '',
 				description: 'Filter courses whose description contains this string',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[description_cont]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[description_cont]' } },
 			},
 			{
 				displayName: 'Publish Status',
@@ -189,17 +116,28 @@ export const courseFields: INodeProperties[] = [
 				type: 'options',
 				options: [
 					{ name: 'Any', value: '' },
-					{ name: 'Published', value: 'published' },
 					{ name: 'Draft', value: 'draft' },
+					{ name: 'Published', value: 'published' },
 				],
 				default: '',
-				description: 'Filter by publish status',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[publish_status_eq]',
-					},
-				},
+				description: 'Filter by publish status. "Any" disables the filter.',
+				routing: { send: { type: 'query', property: 'filter[publish_status_eq]' } },
+			},
+			{
+				displayName: 'Site ID',
+				name: 'siteId',
+				type: 'string',
+				default: '={{$credentials.siteId}}',
+				description: 'Filter by Site ID. Defaults to credential siteId.',
+				routing: { send: { type: 'query', property: 'filter[site_id]' } },
+			},
+			{
+				displayName: 'Title Contains',
+				name: 'titleCont',
+				type: 'string',
+				default: '',
+				description: 'Filter courses whose title contains this string',
+				routing: { send: { type: 'query', property: 'filter[title_cont]' } },
 			},
 		],
 	},

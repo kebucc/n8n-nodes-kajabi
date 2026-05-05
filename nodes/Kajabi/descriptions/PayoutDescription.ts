@@ -1,5 +1,12 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import {
+	buildPaginationFields,
+	buildSortField,
+	buildSparseFieldsField,
+	jsonApiPagination,
+} from './SharedFields';
+
 export const payoutOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -24,12 +31,7 @@ export const payoutOperations: INodeProperties[] = [
 					},
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -37,21 +39,18 @@ export const payoutOperations: INodeProperties[] = [
 			{
 				name: 'Get Many',
 				value: 'getAll',
-				description: 'Get many payouts',
+				description: 'Get many payouts (filter[site_id] is mandatory on Kajabi side)',
 				action: 'Get many payouts',
 				routing: {
 					request: {
 						method: 'GET',
 						url: '/v1/kajabi_payments_payouts',
 					},
+					send: { paginate: '={{$parameter["returnAll"] === true}}' },
+					operations: { pagination: jsonApiPagination },
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -81,52 +80,36 @@ export const payoutFields: INodeProperties[] = [
 	},
 
 	// ----------------------------------
-	//         Get All: Pagination
+	//         Get All: Required Site ID (top-level)
 	// ----------------------------------
 	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		default: 50,
+		displayName: 'Site ID',
+		name: 'siteId',
+		type: 'string',
+		default: '={{$credentials.siteId}}',
+		required: true,
 		displayOptions: {
 			show: {
 				resource: ['payout'],
 				operation: ['getAll'],
 			},
 		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Max number of results to return',
+		description:
+			'Site ID is REQUIRED by the Kajabi Payouts API. Defaults to your credential siteId.',
 		routing: {
 			send: {
 				type: 'query',
-				property: 'page[size]',
+				property: 'filter[site_id]',
 			},
 		},
 	},
-	{
-		displayName: 'Page',
-		name: 'page',
-		type: 'number',
-		default: 1,
-		displayOptions: {
-			show: {
-				resource: ['payout'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Page number to retrieve (starts at 1)',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[number]',
-			},
-		},
-	},
+
+	// ----------------------------------
+	//         Get All: Pagination + Sort + Sparse
+	// ----------------------------------
+	...buildPaginationFields('payout'),
+	buildSortField('payout', '-arrival_date'),
+	buildSparseFieldsField('payout', 'kajabi_payments_payouts'),
 
 	// ----------------------------------
 	//         Get All: Filters
@@ -145,19 +128,6 @@ export const payoutFields: INodeProperties[] = [
 		},
 		options: [
 			{
-				displayName: 'Site ID',
-				name: 'siteId',
-				type: 'string',
-				default: '',
-				description: 'Filter by Site ID (required)',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[site_id]',
-					},
-				},
-			},
-			{
 				displayName: 'Status',
 				name: 'status',
 				type: 'options',
@@ -170,12 +140,9 @@ export const payoutFields: INodeProperties[] = [
 					{ name: 'Pending', value: 'pending' },
 				],
 				default: '',
-				description: 'Filter by payout status',
+				description: 'Filter by payout status. "Any" disables the filter.',
 				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[status]',
-					},
+					send: { type: 'query', property: 'filter[status]' },
 				},
 			},
 			{
@@ -183,11 +150,13 @@ export const payoutFields: INodeProperties[] = [
 				name: 'startDate',
 				type: 'dateTime',
 				default: '',
-				description: 'Filter payouts initiated on or after this date (ISO 8601)',
+				description:
+					'Filter payouts initiated on or after this date. Kajabi expects YYYY-MM-DD; the time portion is stripped automatically.',
 				routing: {
 					send: {
 						type: 'query',
 						property: 'filter[start_date]',
+						value: '={{ $value ? String($value).split("T")[0] : "" }}',
 					},
 				},
 			},
@@ -196,11 +165,13 @@ export const payoutFields: INodeProperties[] = [
 				name: 'endDate',
 				type: 'dateTime',
 				default: '',
-				description: 'Filter payouts initiated on or before this date (ISO 8601)',
+				description:
+					'Filter payouts initiated on or before this date. Kajabi expects YYYY-MM-DD; the time portion is stripped automatically.',
 				routing: {
 					send: {
 						type: 'query',
 						property: 'filter[end_date]',
+						value: '={{ $value ? String($value).split("T")[0] : "" }}',
 					},
 				},
 			},

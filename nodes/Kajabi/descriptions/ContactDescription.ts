@@ -1,4 +1,127 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type {
+	IExecuteSingleFunctions,
+	IHttpRequestOptions,
+	IN8nHttpFullResponse,
+	INodeExecutionData,
+	INodeProperties,
+} from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
+
+import {
+	buildIncludeField,
+	buildPaginationFields,
+	buildSortField,
+	buildSparseFieldsField,
+	jsonApiPagination,
+} from './SharedFields';
+
+const RELATIONSHIP_PAGINATION_OUTPUT = {
+	postReceive: [
+		{
+			type: 'rootProperty' as const,
+			properties: {
+				property: 'data',
+			},
+		},
+	],
+};
+
+/**
+ * Validates a numeric ID parameter and throws a clear error when missing/invalid,
+ * preventing URLs like /v1/contacts/ that the API treats as a list.
+ */
+/**
+ * Validates a numeric ID parameter and rejects non-numeric / path-injecting input
+ * (Kajabi resource IDs are always numeric strings). Prevents URLs like
+ * `/v1/contacts/123/relationships/...` that would arise from a contactId of
+ * `123/relationships`. Throws a clear error before the request leaves n8n.
+ */
+async function validateRequiredId(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+	parameterName: string,
+): Promise<IHttpRequestOptions> {
+	const value = this.getNodeParameter(parameterName, '') as string;
+	const trimmed = `${value}`.trim();
+	if (!trimmed) {
+		throw new NodeOperationError(
+			this.getNode(),
+			`${parameterName} is required and cannot be empty.`,
+		);
+	}
+	if (!/^[0-9]+$/.test(trimmed)) {
+		throw new NodeOperationError(
+			this.getNode(),
+			`${parameterName} must be a numeric ID (got "${trimmed}").`,
+		);
+	}
+	return requestOptions;
+}
+
+async function validateContactId(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	return validateRequiredId.call(this, requestOptions, 'contactId');
+}
+
+/**
+ * preSend hook that builds a JSON:API relationship body from a comma-separated
+ * list of IDs. Used by addTags/removeTags/replaceTags/grantOffers/revokeOffers/replaceOffers.
+ */
+function buildRelationshipBodyPreSend(
+	parameterName: string,
+	jsonApiType: string,
+	options: { includeMeta?: boolean } = {},
+) {
+	return async function (
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		const raw = this.getNodeParameter(parameterName, '') as string;
+		const ids = raw
+			.split(',')
+			.map((id) => id.trim())
+			.filter(Boolean);
+
+		if (ids.length === 0) {
+			throw new NodeOperationError(
+				this.getNode(),
+				`${parameterName} must contain at least one ID`,
+			);
+		}
+
+		const data = ids.map((id) => ({ id, type: jsonApiType }));
+		const body: Record<string, unknown> = { data };
+
+		if (options.includeMeta) {
+			const grantOpts = this.getNodeParameter('grantOptions', {}) as {
+				sendCustomerWelcomeEmail?: boolean;
+			};
+			if (typeof grantOpts.sendCustomerWelcomeEmail === 'boolean') {
+				body.meta = { send_customer_welcome_email: grantOpts.sendCustomerWelcomeEmail };
+			}
+		}
+
+		requestOptions.body = body;
+		return requestOptions;
+	};
+}
+
+/**
+ * postReceive helper that returns an empty success object for 204 No Content responses
+ * (DELETE relationship endpoints typically return 204 with no body).
+ */
+async function returnSuccessOnNoContent(
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+	response: IN8nHttpFullResponse,
+): Promise<INodeExecutionData[]> {
+	if (response.statusCode === 204 || items.length === 0) {
+		return [{ json: { success: true, statusCode: response.statusCode } }];
+	}
+	return items;
+}
 
 export const contactOperations: INodeProperties[] = [
 	{
@@ -21,6 +144,15 @@ export const contactOperations: INodeProperties[] = [
 					request: {
 						method: 'POST',
 						url: '=/v1/contacts/{{$parameter["contactId"]}}/relationships/tags',
+					},
+					send: {
+						preSend: [
+							validateContactId,
+							buildRelationshipBodyPreSend('tagIds', 'contact_tags'),
+						],
+					},
+					output: {
+						postReceive: [returnSuccessOnNoContent],
 					},
 				},
 			},
@@ -56,6 +188,12 @@ export const contactOperations: INodeProperties[] = [
 						method: 'DELETE',
 						url: '=/v1/contacts/{{$parameter["contactId"]}}',
 					},
+					send: {
+						preSend: [validateContactId],
+					},
+					output: {
+						postReceive: [returnSuccessOnNoContent],
+					},
 				},
 			},
 			{
@@ -67,6 +205,9 @@ export const contactOperations: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '=/v1/contacts/{{$parameter["contactId"]}}',
+					},
+					send: {
+						preSend: [validateContactId],
 					},
 					output: {
 						postReceive: [
@@ -90,6 +231,12 @@ export const contactOperations: INodeProperties[] = [
 						method: 'GET',
 						url: '/v1/contacts',
 					},
+					send: {
+						paginate: '={{$parameter["returnAll"] === true}}',
+					},
+					operations: {
+						pagination: jsonApiPagination,
+					},
 					output: {
 						postReceive: [
 							{
@@ -112,6 +259,15 @@ export const contactOperations: INodeProperties[] = [
 						method: 'POST',
 						url: '=/v1/contacts/{{$parameter["contactId"]}}/relationships/offers',
 					},
+					send: {
+						preSend: [
+							validateContactId,
+							buildRelationshipBodyPreSend('offerIds', 'offers', { includeMeta: true }),
+						],
+					},
+					output: {
+						postReceive: [returnSuccessOnNoContent],
+					},
 				},
 			},
 			{
@@ -124,16 +280,26 @@ export const contactOperations: INodeProperties[] = [
 						method: 'GET',
 						url: '=/v1/contacts/{{$parameter["contactId"]}}/relationships/offers',
 					},
-					output: {
-						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
-						],
+					send: {
+						preSend: [validateContactId],
 					},
+					output: RELATIONSHIP_PAGINATION_OUTPUT,
+				},
+			},
+			{
+				name: 'List Tags',
+				value: 'listTags',
+				description: 'List all tags for a contact',
+				action: 'List tags for a contact',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '=/v1/contacts/{{$parameter["contactId"]}}/relationships/tags',
+					},
+					send: {
+						preSend: [validateContactId],
+					},
+					output: RELATIONSHIP_PAGINATION_OUTPUT,
 				},
 			},
 			{
@@ -145,6 +311,57 @@ export const contactOperations: INodeProperties[] = [
 					request: {
 						method: 'DELETE',
 						url: '=/v1/contacts/{{$parameter["contactId"]}}/relationships/tags',
+					},
+					send: {
+						preSend: [
+							validateContactId,
+							buildRelationshipBodyPreSend('tagIds', 'contact_tags'),
+						],
+					},
+					output: {
+						postReceive: [returnSuccessOnNoContent],
+					},
+				},
+			},
+			{
+				name: 'Replace Offers',
+				value: 'replaceOffers',
+				description: 'Replace all offers for a contact (sets the full list)',
+				action: 'Replace offers for a contact',
+				routing: {
+					request: {
+						method: 'PATCH',
+						url: '=/v1/contacts/{{$parameter["contactId"]}}/relationships/offers',
+					},
+					send: {
+						preSend: [
+							validateContactId,
+							buildRelationshipBodyPreSend('offerIds', 'offers'),
+						],
+					},
+					output: {
+						postReceive: [returnSuccessOnNoContent],
+					},
+				},
+			},
+			{
+				name: 'Replace Tags',
+				value: 'replaceTags',
+				description: 'Replace all tags for a contact (sets the full list)',
+				action: 'Replace tags for a contact',
+				routing: {
+					request: {
+						method: 'PATCH',
+						url: '=/v1/contacts/{{$parameter["contactId"]}}/relationships/tags',
+					},
+					send: {
+						preSend: [
+							validateContactId,
+							buildRelationshipBodyPreSend('tagIds', 'contact_tags'),
+						],
+					},
+					output: {
+						postReceive: [returnSuccessOnNoContent],
 					},
 				},
 			},
@@ -158,6 +375,15 @@ export const contactOperations: INodeProperties[] = [
 						method: 'DELETE',
 						url: '=/v1/contacts/{{$parameter["contactId"]}}/relationships/offers',
 					},
+					send: {
+						preSend: [
+							validateContactId,
+							buildRelationshipBodyPreSend('offerIds', 'offers'),
+						],
+					},
+					output: {
+						postReceive: [returnSuccessOnNoContent],
+					},
 				},
 			},
 			{
@@ -169,6 +395,9 @@ export const contactOperations: INodeProperties[] = [
 					request: {
 						method: 'PATCH',
 						url: '=/v1/contacts/{{$parameter["contactId"]}}',
+					},
+					send: {
+						preSend: [validateContactId],
 					},
 					output: {
 						postReceive: [
@@ -200,7 +429,19 @@ export const contactFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['contact'],
-				operation: ['get', 'update', 'delete', 'addTags', 'removeTags', 'grantOffers', 'listOffers', 'revokeOffers'],
+				operation: [
+					'get',
+					'update',
+					'delete',
+					'addTags',
+					'removeTags',
+					'replaceTags',
+					'listTags',
+					'grantOffers',
+					'listOffers',
+					'replaceOffers',
+					'revokeOffers',
+				],
 			},
 		},
 		description: 'The unique identifier of the contact',
@@ -250,7 +491,6 @@ export const contactFields: INodeProperties[] = [
 			},
 		},
 	},
-	// Hidden field to set the relationship type
 	{
 		displayName: 'Site Type',
 		name: 'siteType',
@@ -269,7 +509,6 @@ export const contactFields: INodeProperties[] = [
 			},
 		},
 	},
-	// Hidden field to set the data type
 	{
 		displayName: 'Data Type',
 		name: 'dataType',
@@ -310,84 +549,49 @@ export const contactFields: INodeProperties[] = [
 				name: 'addressLine1',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_line_1',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_line_1' } },
 			},
 			{
 				displayName: 'Address Line 2',
 				name: 'addressLine2',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_line_2',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_line_2' } },
 			},
 			{
 				displayName: 'City',
 				name: 'addressCity',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_city',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_city' } },
 			},
 			{
 				displayName: 'Country',
 				name: 'addressCountry',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_country',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_country' } },
 			},
 			{
 				displayName: 'Custom Field 1',
 				name: 'custom1',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.custom_1',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.custom_1' } },
 			},
 			{
 				displayName: 'Custom Field 2',
 				name: 'custom2',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.custom_2',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.custom_2' } },
 			},
 			{
 				displayName: 'Custom Field 3',
 				name: 'custom3',
 				type: 'string',
 				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.custom_3',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.custom_3' } },
 			},
 			{
 				displayName: 'External User ID',
@@ -395,12 +599,7 @@ export const contactFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'External identifier for integration purposes',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.external_user_id',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.external_user_id' } },
 			},
 			{
 				displayName: 'Name',
@@ -408,12 +607,7 @@ export const contactFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Full name of the contact',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.name',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.name' } },
 			},
 			{
 				displayName: 'Phone Number',
@@ -421,12 +615,7 @@ export const contactFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Phone number of the contact',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.phone_number',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.phone_number' } },
 			},
 			{
 				displayName: 'State',
@@ -434,12 +623,7 @@ export const contactFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'State or province',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_state',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_state' } },
 			},
 			{
 				displayName: 'Subscribed',
@@ -447,12 +631,7 @@ export const contactFields: INodeProperties[] = [
 				type: 'boolean',
 				default: true,
 				description: 'Whether the contact is subscribed to emails',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.subscribed',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.subscribed' } },
 			},
 			{
 				displayName: 'ZIP Code',
@@ -460,12 +639,7 @@ export const contactFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Postal or ZIP code',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'data.attributes.address_zip',
-					},
-				},
+				routing: { send: { type: 'body', property: 'data.attributes.address_zip' } },
 			},
 		],
 	},
@@ -493,52 +667,16 @@ export const contactFields: INodeProperties[] = [
 	},
 
 	// ----------------------------------
-	//         Get All: Pagination
+	//         Get All: Pagination + Sort + Sparse + Include
 	// ----------------------------------
-	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		default: 50,
-		displayOptions: {
-			show: {
-				resource: ['contact'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Max number of results to return',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[size]',
-			},
-		},
-	},
-	{
-		displayName: 'Page',
-		name: 'page',
-		type: 'number',
-		default: 1,
-		displayOptions: {
-			show: {
-				resource: ['contact'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Page number to retrieve (starts at 1)',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[number]',
-			},
-		},
-	},
+	...buildPaginationFields('contact'),
+	buildSortField('contact', '-created_at'),
+	buildSparseFieldsField('contact', 'contacts'),
+	buildIncludeField('contact', [
+		{ name: 'Site', value: 'site' },
+		{ name: 'Tags', value: 'tags' },
+		{ name: 'Offers', value: 'offers' },
+	]),
 
 	// ----------------------------------
 	//         Get All: Filters
@@ -562,25 +700,15 @@ export const contactFields: INodeProperties[] = [
 				type: 'number',
 				default: '',
 				description: 'Filter contacts created within the last N days',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[created_in_last]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[created_in_last]' } },
 			},
 			{
 				displayName: 'Email Contains',
-				name: 'emailContains',
+				name: 'emailCont',
 				type: 'string',
 				default: '',
 				description: 'Filter contacts whose email contains this string',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[email_contains]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[email_cont]' } },
 			},
 			{
 				displayName: 'Has Offer ID',
@@ -588,12 +716,7 @@ export const contactFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Filter contacts that have this offer',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[has_offer_id]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[has_offer_id]' } },
 			},
 			{
 				displayName: 'Has Tag ID',
@@ -601,12 +724,7 @@ export const contactFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Filter contacts that have this tag',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[has_tag_id]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[has_tag_id]' } },
 			},
 			{
 				displayName: 'Joined In Last (Days)',
@@ -614,51 +732,39 @@ export const contactFields: INodeProperties[] = [
 				type: 'number',
 				default: '',
 				description: 'Filter contacts that joined within the last N days',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[joined_in_last]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[joined_in_last]' } },
 			},
 			{
 				displayName: 'Name Contains',
-				name: 'nameContains',
+				name: 'nameCont',
 				type: 'string',
 				default: '',
 				description: 'Filter contacts whose name contains this string',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[name_contains]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[name_cont]' } },
 			},
 			{
-				displayName: 'Net Revenue Greater Than',
+				displayName: 'Net Revenue Greater Than (Cents)',
 				name: 'netRevenueGreaterThan',
 				type: 'number',
 				default: '',
-				description: 'Filter contacts with revenue above this amount (in cents)',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[net_revenue_greater_than]',
-					},
-				},
+				description: 'Filter contacts with revenue above this amount, in cents (e.g. 9900 = $99.00)',
+				routing: { send: { type: 'query', property: 'filter[net_revenue_greater_than]' } },
 			},
 			{
-				displayName: 'Net Revenue Less Than',
+				displayName: 'Net Revenue Less Than (Cents)',
 				name: 'netRevenueLessThan',
 				type: 'number',
 				default: '',
-				description: 'Filter contacts with revenue below this amount (in cents)',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[net_revenue_less_than]',
-					},
-				},
+				description: 'Filter contacts with revenue below this amount, in cents',
+				routing: { send: { type: 'query', property: 'filter[net_revenue_less_than]' } },
+			},
+			{
+				displayName: 'Phone Number Contains',
+				name: 'phoneNumberCont',
+				type: 'string',
+				default: '',
+				description: 'Filter contacts whose phone number contains this string',
+				routing: { send: { type: 'query', property: 'filter[phone_number_cont]' } },
 			},
 			{
 				displayName: 'Search',
@@ -666,25 +772,16 @@ export const contactFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Fuzzy search on name and email',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[search]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[search]' } },
 			},
 			{
 				displayName: 'Site ID',
 				name: 'siteId',
 				type: 'string',
-				default: '',
-				description: 'Filter by Site ID (required for multi-site accounts)',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[site_id]',
-					},
-				},
+				default: '={{$credentials.siteId}}',
+				description:
+					'Filter by Site ID (required for multi-site accounts). Defaults to credential siteId.',
+				routing: { send: { type: 'query', property: 'filter[site_id]' } },
 			},
 			{
 				displayName: 'Subscribed',
@@ -696,19 +793,14 @@ export const contactFields: INodeProperties[] = [
 					{ name: 'No', value: 'false' },
 				],
 				default: '',
-				description: 'Filter by subscription status',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[subscribed]',
-					},
-				},
+				description: 'Filter by subscription status. "Any" disables the filter.',
+				routing: { send: { type: 'query', property: 'filter[subscribed]' } },
 			},
 		],
 	},
 
 	// ----------------------------------
-	//         Add/Remove Tags
+	//         Add/Remove/Replace Tags
 	// ----------------------------------
 	{
 		displayName: 'Tag IDs',
@@ -716,17 +808,18 @@ export const contactFields: INodeProperties[] = [
 		type: 'string',
 		default: '',
 		required: true,
+		placeholder: '12345,67890',
 		displayOptions: {
 			show: {
 				resource: ['contact'],
-				operation: ['addTags', 'removeTags'],
+				operation: ['addTags', 'removeTags', 'replaceTags'],
 			},
 		},
-		description: 'Comma-separated list of tag IDs to add or remove',
+		description: 'Comma-separated list of tag IDs. Numeric IDs only. Body is built as JSON:API `{data:[{ID,type:"contact_tags"}]}`.',
 	},
 
 	// ----------------------------------
-	//         Grant/Revoke Offers
+	//         Grant/Revoke/Replace Offers
 	// ----------------------------------
 	{
 		displayName: 'Offer IDs',
@@ -734,13 +827,14 @@ export const contactFields: INodeProperties[] = [
 		type: 'string',
 		default: '',
 		required: true,
+		placeholder: '12345,67890',
 		displayOptions: {
 			show: {
 				resource: ['contact'],
-				operation: ['grantOffers', 'revokeOffers'],
+				operation: ['grantOffers', 'revokeOffers', 'replaceOffers'],
 			},
 		},
-		description: 'Comma-separated list of offer IDs to grant or revoke',
+		description: 'Comma-separated list of offer IDs',
 	},
 	{
 		displayName: 'Options',
@@ -756,17 +850,12 @@ export const contactFields: INodeProperties[] = [
 		},
 		options: [
 			{
-				displayName: 'Suppress Welcome Email',
-				name: 'suppressWelcomeEmail',
+				displayName: 'Send Customer Welcome Email',
+				name: 'sendCustomerWelcomeEmail',
 				type: 'boolean',
-				default: false,
-				description: 'Whether to suppress the welcome email when granting the offer',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'meta.suppress_welcome_email',
-					},
-				},
+				default: true,
+				description:
+					'Whether Kajabi should send the customer welcome email when granting the offer (default true)',
 			},
 		],
 	},

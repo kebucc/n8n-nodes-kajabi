@@ -1,5 +1,12 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import {
+	buildPaginationFields,
+	buildSortField,
+	buildSparseFieldsField,
+	jsonApiPagination,
+} from './SharedFields';
+
 export const formSubmissionOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -24,12 +31,7 @@ export const formSubmissionOperations: INodeProperties[] = [
 					},
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -44,14 +46,11 @@ export const formSubmissionOperations: INodeProperties[] = [
 						method: 'GET',
 						url: '/v1/form_submissions',
 					},
+					send: { paginate: '={{$parameter["returnAll"] === true}}' },
+					operations: { pagination: jsonApiPagination },
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -81,52 +80,11 @@ export const formSubmissionFields: INodeProperties[] = [
 	},
 
 	// ----------------------------------
-	//         Get All: Pagination
+	//         Get All: Pagination + Sort + Sparse
 	// ----------------------------------
-	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		default: 50,
-		displayOptions: {
-			show: {
-				resource: ['formSubmission'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Max number of results to return',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[size]',
-			},
-		},
-	},
-	{
-		displayName: 'Page',
-		name: 'page',
-		type: 'number',
-		default: 1,
-		displayOptions: {
-			show: {
-				resource: ['formSubmission'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Page number to retrieve (starts at 1)',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[number]',
-			},
-		},
-	},
+	...buildPaginationFields('formSubmission'),
+	buildSortField('formSubmission', '-created_at'),
+	buildSparseFieldsField('formSubmission', 'form_submissions'),
 
 	// ----------------------------------
 	//         Get All: Filters
@@ -145,30 +103,20 @@ export const formSubmissionFields: INodeProperties[] = [
 		},
 		options: [
 			{
-				displayName: 'Site ID',
-				name: 'siteId',
-				type: 'string',
-				default: '',
-				description: 'Filter by Site ID (required for multi-site accounts)',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[site_id]',
-					},
-				},
-			},
-			{
 				displayName: 'Form ID',
 				name: 'formId',
 				type: 'string',
 				default: '',
 				description: 'Filter by specific form',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[form_id]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[form_id]' } },
+			},
+			{
+				displayName: 'Site ID',
+				name: 'siteId',
+				type: 'string',
+				default: '={{$credentials.siteId}}',
+				description: 'Filter by Site ID. Defaults to credential siteId.',
+				routing: { send: { type: 'query', property: 'filter[site_id]' } },
 			},
 		],
 	},

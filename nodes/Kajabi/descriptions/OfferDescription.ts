@@ -1,5 +1,13 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import {
+	buildIncludeField,
+	buildPaginationFields,
+	buildSortField,
+	buildSparseFieldsField,
+	jsonApiPagination,
+} from './SharedFields';
+
 export const offerOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -24,12 +32,7 @@ export const offerOperations: INodeProperties[] = [
 					},
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -44,14 +47,11 @@ export const offerOperations: INodeProperties[] = [
 						method: 'GET',
 						url: '/v1/offers',
 					},
+					send: { paginate: '={{$parameter["returnAll"] === true}}' },
+					operations: { pagination: jsonApiPagination },
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -68,12 +68,7 @@ export const offerOperations: INodeProperties[] = [
 					},
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -103,52 +98,15 @@ export const offerFields: INodeProperties[] = [
 	},
 
 	// ----------------------------------
-	//         Get All: Pagination
+	//         Get All: Pagination + Sort + Sparse + Include
 	// ----------------------------------
-	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		default: 50,
-		displayOptions: {
-			show: {
-				resource: ['offer'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Max number of results to return',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[size]',
-			},
-		},
-	},
-	{
-		displayName: 'Page',
-		name: 'page',
-		type: 'number',
-		default: 1,
-		displayOptions: {
-			show: {
-				resource: ['offer'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Page number to retrieve (starts at 1)',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[number]',
-			},
-		},
-	},
+	...buildPaginationFields('offer'),
+	buildSortField('offer', '-created_at'),
+	buildSparseFieldsField('offer', 'offers'),
+	buildIncludeField('offer', [
+		{ name: 'Site', value: 'site' },
+		{ name: 'Products', value: 'products' },
+	]),
 
 	// ----------------------------------
 	//         Get All: Filters
@@ -167,17 +125,20 @@ export const offerFields: INodeProperties[] = [
 		},
 		options: [
 			{
+				displayName: 'Description Contains',
+				name: 'descriptionCont',
+				type: 'string',
+				default: '',
+				description: 'Filter offers whose description contains this string',
+				routing: { send: { type: 'query', property: 'filter[description_cont]' } },
+			},
+			{
 				displayName: 'Site ID',
 				name: 'siteId',
 				type: 'string',
-				default: '',
-				description: 'Filter by Site ID (required for multi-site accounts)',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[site_id]',
-					},
-				},
+				default: '={{$credentials.siteId}}',
+				description: 'Filter by Site ID. Defaults to credential siteId.',
+				routing: { send: { type: 'query', property: 'filter[site_id]' } },
 			},
 			{
 				displayName: 'Title Contains',
@@ -185,25 +146,7 @@ export const offerFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Filter offers whose title contains this string',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[title_cont]',
-					},
-				},
-			},
-			{
-				displayName: 'Description Contains',
-				name: 'descriptionCont',
-				type: 'string',
-				default: '',
-				description: 'Filter offers whose description contains this string',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[description_cont]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[title_cont]' } },
 			},
 		],
 	},

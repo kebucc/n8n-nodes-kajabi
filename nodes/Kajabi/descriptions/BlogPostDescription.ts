@@ -1,5 +1,12 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import {
+	buildPaginationFields,
+	buildSortField,
+	buildSparseFieldsField,
+	jsonApiPagination,
+} from './SharedFields';
+
 export const blogPostOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -24,12 +31,7 @@ export const blogPostOperations: INodeProperties[] = [
 					},
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -44,14 +46,11 @@ export const blogPostOperations: INodeProperties[] = [
 						method: 'GET',
 						url: '/v1/blog_posts',
 					},
+					send: { paginate: '={{$parameter["returnAll"] === true}}' },
+					operations: { pagination: jsonApiPagination },
 					output: {
 						postReceive: [
-							{
-								type: 'rootProperty',
-								properties: {
-									property: 'data',
-								},
-							},
+							{ type: 'rootProperty', properties: { property: 'data' } },
 						],
 					},
 				},
@@ -81,52 +80,11 @@ export const blogPostFields: INodeProperties[] = [
 	},
 
 	// ----------------------------------
-	//         Get All: Pagination
+	//         Get All: Pagination + Sort + Sparse
 	// ----------------------------------
-	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		default: 50,
-		displayOptions: {
-			show: {
-				resource: ['blogPost'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Max number of results to return',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[size]',
-			},
-		},
-	},
-	{
-		displayName: 'Page',
-		name: 'page',
-		type: 'number',
-		default: 1,
-		displayOptions: {
-			show: {
-				resource: ['blogPost'],
-				operation: ['getAll'],
-			},
-		},
-		typeOptions: {
-			minValue: 1,
-		},
-		description: 'Page number to retrieve (starts at 1)',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'page[number]',
-			},
-		},
-	},
+	...buildPaginationFields('blogPost'),
+	buildSortField('blogPost', '-published_at'),
+	buildSparseFieldsField('blogPost', 'blog_posts'),
 
 	// ----------------------------------
 	//         Get All: Filters
@@ -150,12 +108,7 @@ export const blogPostFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Filter posts whose content contains this string',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[content_cont]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[content_cont]' } },
 			},
 			{
 				displayName: 'Published After',
@@ -163,25 +116,15 @@ export const blogPostFields: INodeProperties[] = [
 				type: 'dateTime',
 				default: '',
 				description: 'Filter posts published after this date',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[published_at_gt]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[published_at_gt]' } },
 			},
 			{
 				displayName: 'Site ID',
 				name: 'siteId',
 				type: 'string',
-				default: '',
-				description: 'Filter by Site ID (required for multi-site accounts)',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[site_id]',
-					},
-				},
+				default: '={{$credentials.siteId}}',
+				description: 'Filter by Site ID. Defaults to credential siteId.',
+				routing: { send: { type: 'query', property: 'filter[site_id]' } },
 			},
 			{
 				displayName: 'Tags Contain',
@@ -189,12 +132,7 @@ export const blogPostFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Filter posts that have tags containing this string',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[tags_cont]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[tags_cont]' } },
 			},
 			{
 				displayName: 'Title Contains',
@@ -202,12 +140,7 @@ export const blogPostFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Filter posts whose title contains this string',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'filter[title_cont]',
-					},
-				},
+				routing: { send: { type: 'query', property: 'filter[title_cont]' } },
 			},
 		],
 	},
