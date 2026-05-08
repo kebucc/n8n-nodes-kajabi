@@ -1,6 +1,6 @@
 {
-  "name": "@bubotek/n8n-nodes-kajabi",
-  "version": "2.0.0",
+  "name": "@keibux/n8n-nodes-kajabi",
+  "version": "2.0.1",
   "description": "n8n community node for Kajabi API integration - manage contacts, customers, offers, courses, forms, purchases, orders, transactions, sites, products, webhooks and more",
   "keywords": [
     "n8n-community-node-package",
@@ -17,14 +17,14 @@
     "subscriptions"
   ],
   "license": "MIT",
-  "homepage": "https://github.com/bubotek/n8n-nodes-kajabi",
+  "homepage": "https://github.com/kebucc/n8n-nodes-kajabi",
   "author": {
-    "name": "BuBoTek",
-    "email": "264639468+bubotek@users.noreply.github.com"
+    "name": "kebucc",
+    "email": "57411482+kebucc@users.noreply.github.com"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/bubotek/n8n-nodes-kajabi.git"
+    "url": "https://github.com/kebucc/n8n-nodes-kajabi.git"
   },
   "main": "index.js",
   "scripts": {

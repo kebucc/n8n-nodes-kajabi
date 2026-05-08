@@ -1,6 +1,12 @@
 # Changelog
 
-All notable changes to `@bubotek/n8n-nodes-kajabi`.
+All notable changes to `@keibux/n8n-nodes-kajabi`.
+
+## [2.0.1] — 2026-05-08
+
+### Changed
+- **Rebrand**: package renamed from `@bubotek/n8n-nodes-kajabi` to `@keibux/n8n-nodes-kajabi` (npm) and GitHub repo migrated from `bubotek/n8n-nodes-kajabi` to `kebucc/n8n-nodes-kajabi`. The `@bubotek` package on npm and the `bubotek` GitHub repo have been removed.
+- **Migration for existing users**: uninstall `@bubotek/n8n-nodes-kajabi` and install `@keibux/n8n-nodes-kajabi`. Workflows that contain Kajabi nodes will need each node's `type` field updated from `@bubotek/n8n-nodes-kajabi.<name>` to `@keibux/n8n-nodes-kajabi.<name>` (export workflow JSON, find-replace, re-import). Credentials must be recreated.
 
 ## [2.0.0] — 2026-05-05
 

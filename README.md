@@ -1,4 +1,4 @@
-# @bubotek/n8n-nodes-kajabi
+# @keibux/n8n-nodes-kajabi
 
 n8n community node package for [Kajabi](https://kajabi.com) — the all-in-one platform for online courses, memberships, and digital products.
 
@@ -18,13 +18,13 @@ n8n community node package for [Kajabi](https://kajabi.com) — the all-in-one p
 In n8n: **Settings → Community Nodes → Install** and enter:
 
 ```
-@bubotek/n8n-nodes-kajabi
+@keibux/n8n-nodes-kajabi
 ```
 
 Or via npm:
 
 ```bash
-npm install @bubotek/n8n-nodes-kajabi
+npm install @keibux/n8n-nodes-kajabi
 ```
 
 ## Nodes
